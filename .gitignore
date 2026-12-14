@@ -1,0 +1,7 @@
+dist/
+__pycache__/
+*.pyc
+.DS_Store
+wrapped_data/
+*.html
+!skills/investing-wrapped/assets/template.html
