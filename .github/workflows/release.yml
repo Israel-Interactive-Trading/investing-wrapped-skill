@@ -1,18 +1,17 @@
 name: release
-# Runs when a version tag (v...) is pushed or a release is published on the website.
+# Runs when a version tag (v...) is created, also when a release is published on the website (that creates the tag).
 # Builds the skill from the tag and attaches it to the release.
 # If the release already exists (opened on the website), its files are replaced, so it never fails on "already exists".
 # It can also be started by hand (Actions > release > Run workflow) to rebuild the files of an existing tag.
 on:
   push:
     tags: ['v*']
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       tag:
         description: 'Tag to build, for example v1.1.2'
         required: true
+concurrency: { group: 'release-${{ inputs.tag || github.ref_name }}' }
 permissions:
   contents: write
   id-token: write
