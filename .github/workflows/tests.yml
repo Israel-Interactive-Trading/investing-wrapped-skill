@@ -1,0 +1,19 @@
+name: tests
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    # Ubuntu 24.04: the newest runner that still offers Python 3.9, the oldest version the skill supports.
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix: { python: ['3.9', '3.12'] }
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with: { python-version: '${{ matrix.python }}' }
+      - run: python tests/test_wrapped.py
+      - run: python tools/package.py
