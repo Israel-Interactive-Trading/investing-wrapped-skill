@@ -36,7 +36,7 @@ One file per `get_account_trades` period, named after the period exactly, for ex
 | April to December 2027 | the quarters that still fall in 2026, and `YEAR_TO_DATE` (2027). Early 2026 quarters are no longer available. |
 | 2028 or later | none: `plan` returns `unavailable` |
 
-Trades after 2026 are never counted in the page. They are only used to roll today's positions back to 31 December 2026. Fields used for each trade: `trade_id`, `symbol`, `company_name`, `sec_type`, `side`, `size`, `price`, `order_type`, `trade_time` (ISO, UTC), `exchange`, `commission`, `net_amount`, `realized_pnl`, `order_id` and `currency`.
+Trades after 2026 are never counted in the page. They are only used to roll today's positions back to 31 December 2026. Fields used for each trade: `trade_id`, `symbol`, `company_name`, `sec_type`, `side`, `size`, `price`, `formatted_price` (for the consistency check), `order_type`, `trade_time` (ISO, UTC), `exchange`, `commission`, `net_amount`, `realized_pnl`, `order_id` and `currency`.
 
 ## bench_QQQ.json, bench_SPY.json
 
