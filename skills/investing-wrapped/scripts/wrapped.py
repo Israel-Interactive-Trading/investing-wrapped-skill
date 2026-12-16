@@ -474,21 +474,79 @@ def snap_price(v):
         except (TypeError, ValueError): pass
     return None
 
+def sale_avg(M, s):
+    """Average sale price of a symbol during the year, before split adjustment."""
+    L = M['_sales'].get(s) or []
+    q = sum(e['q'] for e in L)
+    return sum(e['q'] * e['p'] for e in L) / q if q else None
+
+def plausible(D, M, s, px):
+    """A current price is trusted only if it is close to the symbol's own recent closes.
+    It guards against a number that was changed on the way, for example a lost decimal point (663.23 saved as 66323)."""
+    if not px: return False
+    wk = D.weekly(s)
+    closes = [float(c) for c in ((wk or {}).get('c') or []) if c not in (None, '')]
+    if closes and closes[-1] > 0: return 0.5 <= px / closes[-1] <= 2
+    w = sale_avg(M, s)
+    return w is None or 0.05 <= px / w <= 20
+
+def cur_price(D, M, s):
+    """(price, fallback_day, snapshot_entry) for a sold symbol, or (None, None, entry). Uses the snapshot, then the last daily close, and only a plausible one."""
+    snap = D.snapshot or {}; cid = D.contracts.get(s)
+    v = (snap.get(f'{cid}@SMART') or snap.get(str(cid)) or {}) if cid else {}
+    last = snap_price(v)
+    if plausible(D, M, s, last): return last, None, v
+    c, day = last_close(D, s)
+    if plausible(D, M, s, c): return c, day, v
+    return None, None, v
+
+def fp_value(fp):
+    """The number in a trade's formatted_price, or None when its notation is not recognised (then it is not checked).
+    Futures prices can be written as fractions, for example "597 3/4" for 597.75."""
+    if fp in (None, ''): return None
+    x = str(fp).replace(',', '').replace('$', '').strip()
+    m = re.fullmatch(r'-?\d+(?:\.\d+)?', x)
+    if m: return float(x)
+    m = re.fullmatch(r'(-?)(\d+)\s+(\d+)/(\d+)', x)
+    if m and int(m.group(4)): return (-1 if m.group(1) else 1) * (int(m.group(2)) + int(m.group(3)) / int(m.group(4)))
+    m = re.fullmatch(r'(\d+)/(\d+)', x)
+    if m and int(m.group(2)): return int(m.group(1)) / int(m.group(2))
+    return None
+
+def data_problems(D):
+    """Files whose numbers do not agree with themselves, a sign that they were edited on the way. Returns {file: reason}."""
+    out = {}
+    for p in sorted(glob.glob(os.path.join(D.d, 'trades*.json'))):
+        x = unwrap(load(D.d, os.path.basename(p)))
+        rs = x.get('trades', []) if isinstance(x, dict) else (x if isinstance(x, list) else [])
+        bad = 0
+        for t in rs:
+            if not isinstance(t, dict): bad += 1; continue
+            try:
+                sz, pr, na = abs(float(t.get('size') or 0)), float(t.get('price') or 0), abs(float(t.get('net_amount') or 0))
+                f = fp_value(t.get('formatted_price'))
+                if f is not None and pr > 0 and not abs(f - pr) <= 0.01 * pr + 0.01: bad += 1; continue
+                if t.get('sec_type') == 'STK' and sz and pr > 0 and na and not 0.9 <= na / (sz * pr) <= 1.1: bad += 1
+            except (TypeError, ValueError): bad += 1
+        if bad: out[os.path.basename(p)] = f'{bad} trades whose price, size and amount do not match'
+    bad = 0
+    for q in D.positions:
+        try:
+            pos, mp, mv = float(q.get('position') or 0), float(q.get('market_price') or 0), float(q.get('market_value') or 0)
+            if q.get('asset_class') == 'STK' and pos and mp and mv and not 0.9 <= mv / (pos * mp) <= 1.1: bad += 1
+        except (TypeError, ValueError): bad += 1
+    if bad: out['positions.json'] = f'{bad} positions whose value does not match quantity times price'
+    return out
+
 def unpriced(D, M):
     """Sold-out symbols with a contract id but no price from the snapshot or the close fallback."""
-    snap = D.snapshot or {}
-    return [s for s in M['sold_out'] if D.contracts.get(s) and not snap_price(snap.get(f'{D.contracts[s]}@SMART') or snap.get(str(D.contracts[s])))
-            and not last_close(D, s)[0]]
+    return [s for s in M['sold_out'] if D.contracts.get(s) and not cur_price(D, M, s)[0]]
 
 def scenarios(D, M):
-    snap = D.snapshot or {}
     out = []
     for s, L in M['_sales'].items():
-        cid = D.contracts.get(s)
-        if not cid: continue
-        v = snap.get(f'{cid}@SMART') or snap.get(str(cid)) or {}
-        last = snap_price(v); fb_day = None
-        if not last: last, fb_day = last_close(D, s)
+        if not D.contracts.get(s): continue
+        last, fb_day, v = cur_price(D, M, s)
         if not last: continue
         wk = D.weekly(s); adj = []
         for e in L:
@@ -504,6 +562,22 @@ def scenarios(D, M):
     return out
 
 # ------------------------------------------------------------------ plan
+def earnings_need(D, M):
+    """The next earnings step (search, then details), or None when done. It depends only on positions, so plan asks for it alongside the main steps."""
+    if D.earn_search is None and M['held_stk']:
+        return dict(status='need_earnings', contract_ids=[h['conid'] for h in M['held_stk']],
+                    instructions='Call search_earnings_insights with these contract_ids, type="recap", lang="he", size=60. Save the raw response to earnings_search.json (save {"insights": []} to skip).')
+    # full text for the newest earnings reports (the page shows up to 10, with details for these)
+    ins = (D.earn_search or {}).get('insights', []) if isinstance(D.earn_search, dict) else []
+    newest = {}
+    for e in sorted(ins, key=lambda e: e.get('reporting_date') or e.get('created_at') or '', reverse=True):
+        if e.get('ticker') and e.get('id') and e['ticker'] not in newest: newest[e['ticker']] = e['id']
+    miss_e = [(t, i) for t, i in list(newest.items())[:3] if not os.path.exists(os.path.join(D.d, f'earnings_{t}.json'))]
+    if miss_e:
+        return dict(status='need_earnings_detail', items=[dict(ticker=t, id=i, file=f'earnings_{t}.json') for t, i in miss_e],
+                    instructions='For each: call get_earnings_insight with id=<id> and lang="he". From the response, copy the whole key results text (headline numbers: EPS, revenue, growth, guidance) verbatim, without shortening it (the page shortens it to whole sentences), and save {"key_metrics": "<text>"} to the file. Do not add your own words. If the call fails, save {}.')
+    return None
+
 def plan(D):
     need = []
     core = [('summary.json', 'get_account_summary'), ('positions.json', 'get_account_positions'), ('performance.json', 'get_pa_performance_all_periods'),
@@ -520,23 +594,32 @@ def plan(D):
     for k in ('QQQ', 'SPY'):
         if not D.bench.get(k): need.append(dict(file=f'bench_{k}.json', call=f'search_contracts "{k}" (US ETF) then get_price_history security_type=STK step=ONE_DAY outside_rth=false period=TWO_YEARS'))
     if need: return dict(status='need_core', need=need)
+    probs = data_problems(D)
+    if probs:
+        if not os.path.exists(os.path.join(D.d, 'refetch_done.json')):
+            return dict(status='need_refetch', files=probs,
+                        instructions='These files do not agree with themselves, so they were probably changed while saving. For each file, call the same tool again with the same arguments and save the response exactly as the tool returned it: do not rewrite, reformat, round or convert any number, and do not drop fields. Then save {"done": true} to refetch_done.json and run plan again.')
+        return dict(status='data_error', files=probs,
+                    message_he='הנתונים שהתקבלו מ־Interactive Brokers לא עקביים גם אחרי משיכה חוזרת. כדי לא להציג מספרים שגויים, לא הפקנו את הסיכום. נסו שוב בעוד כמה דקות בצ׳אט חדש.')
     M = compute(D)
+    en = earnings_need(D, M)
+    also = lambda r: dict(r, also=[en]) if en else r  # independent steps go in the same round
     miss_c = [s for s in M['sold_out'] if s not in D.contracts]
     if miss_c:
-        return dict(status='need_contracts', symbols=miss_c, instructions='For each symbol run search_contracts and pick the exact symbol, primary listing, same currency. Save {"SYMBOL": contract_id, ...} to contracts.json (merge with existing). If a symbol cannot be resolved, store null.')
+        return also(dict(status='need_contracts', symbols=miss_c, instructions='For each symbol run search_contracts and pick the exact symbol, primary listing, same currency. Save {"SYMBOL": contract_id, ...} to contracts.json (merge with existing). If a symbol cannot be resolved, store null.'))
     resolved = [s for s in M['sold_out'] if D.contracts.get(s)]
     snap_ins = 'Call get_price_snapshot with these contract_id_exs and market_data_names=["last", "prior_close"], in batches of at most 50 contracts. Merge the raw responses and save them to {f}.'
     if resolved and D.snapshot is None:
-        return dict(status='need_snapshot', contract_id_exs=[f'{D.contracts[s]}@SMART' for s in resolved], instructions=snap_ins.format(f='snapshot.json'))
+        return also(dict(status='need_snapshot', contract_id_exs=[f'{D.contracts[s]}@SMART' for s in resolved], instructions=snap_ins.format(f='snapshot.json')))
     snap = D.snapshot or {}
     no_px = [s for s in resolved if not snap_price(snap.get(f'{D.contracts[s]}@SMART') or snap.get(str(D.contracts[s])))]
     if no_px and not D.snapshot_retried:
-        return dict(status='need_snapshot', contract_id_exs=[f'{D.contracts[s]}@SMART' for s in no_px], retry=True,
-                    instructions=snap_ins.format(f='snapshot_retry.json') + ' This is a single retry for contracts that came back without a price: wait a few seconds first. If it fails again, save {} to snapshot_retry.json.')
-    no_px = [s for s in unpriced(D, M) if not os.path.exists(os.path.join(D.d, f'price_{s}.json'))]
+        return also(dict(status='need_snapshot', contract_id_exs=[f'{D.contracts[s]}@SMART' for s in no_px], retry=True,
+                    instructions=snap_ins.format(f='snapshot_retry.json') + ' This is a single retry for contracts that came back without a price: wait a few seconds first. If it fails again, save {} to snapshot_retry.json.'))
+    no_px = [s for s in resolved if not plausible(D, M, s, snap_price(snap.get(f'{D.contracts[s]}@SMART') or snap.get(str(D.contracts[s])))) and not os.path.exists(os.path.join(D.d, f'price_{s}.json'))]
     if no_px:
-        return dict(status='need_price_fallback', items=[dict(symbol=s, contract_id=D.contracts[s], file=f'price_{s}.json') for s in no_px],
-                    instructions='The snapshot had no price for these. For each: get_price_history contract_id=<contract_id> security_type="STK" step="ONE_DAY" period="ONE_WEEK" outside_rth=false. Save the raw response to the file named in the item. If the call fails, save {}.')
+        return also(dict(status='need_price_fallback', items=[dict(symbol=s, contract_id=D.contracts[s], file=f'price_{s}.json') for s in no_px],
+                    instructions='The snapshot had no usable price for these. For each: get_price_history contract_id=<contract_id> security_type="STK" step="ONE_DAY" period="ONE_WEEK" outside_rth=false. Save the raw response to the file named in the item. If the call fails, save {}.'))
     sc = scenarios(D, M)
     want = set()
     if sc:
@@ -545,20 +628,9 @@ def plan(D):
     conid_of = dict(D.contracts); conid_of.update({h['sym']: h['conid'] for h in M['held_stk']})
     miss_w = [s for s in sorted(want) if not os.path.exists(os.path.join(D.d, f'weekly_{s}.json'))]
     if miss_w:
-        return dict(status='need_weekly', items=[dict(symbol=s, contract_id=conid_of.get(s), file=f'weekly_{s}.json') for s in miss_w],
-                    instructions=f'For each: get_price_history contract_id=<contract_id> security_type="STK" step="ONE_WEEK" period="{"TWO_YEARS" if D.asof.year > D.year else "ONE_YEAR"}" outside_rth=false include_corporate_actions=true. Save the raw response to the file named in the item.')
-    if D.earn_search is None and M['held_stk']:
-        return dict(status='need_earnings', contract_ids=[h['conid'] for h in M['held_stk']],
-                    instructions='Call search_earnings_insights with these contract_ids, type="recap", lang="he", size=60. Save the raw response to earnings_search.json (save {"insights": []} to skip).')
-    # full text for the newest earnings reports (the page shows up to 10, with details for these)
-    ins = (D.earn_search or {}).get('insights', []) if isinstance(D.earn_search, dict) else []
-    newest = {}
-    for e in sorted(ins, key=lambda e: e.get('reporting_date') or e.get('created_at') or '', reverse=True):
-        if e.get('ticker') and e.get('id') and e['ticker'] not in newest: newest[e['ticker']] = e['id']
-    miss_e = [(t, i) for t, i in list(newest.items())[:3] if not os.path.exists(os.path.join(D.d, f'earnings_{t}.json'))]
-    if miss_e:
-        return dict(status='need_earnings_detail', items=[dict(ticker=t, id=i, file=f'earnings_{t}.json') for t, i in miss_e],
-                    instructions='For each: call get_earnings_insight with id=<id> and lang="he". From the response, copy the whole key results text (headline numbers: EPS, revenue, growth, guidance) verbatim, without shortening it (the page shortens it to whole sentences), and save {"key_metrics": "<text>"} to the file. Do not add your own words. If the call fails, save {}.')
+        return also(dict(status='need_weekly', items=[dict(symbol=s, contract_id=conid_of.get(s), file=f'weekly_{s}.json') for s in miss_w],
+                    instructions=f'For each: get_price_history contract_id=<contract_id> security_type="STK" step="ONE_WEEK" period="{"TWO_YEARS" if D.asof.year > D.year else "ONE_YEAR"}" outside_rth=false include_corporate_actions=true. Save the raw response to the file named in the item.'))
+    if en: return en
     warn = []
     up_ = unpriced(D, M)
     if up_: warn.append(f'No current price for {", ".join(up_)}: left out of "money left on the table".')
