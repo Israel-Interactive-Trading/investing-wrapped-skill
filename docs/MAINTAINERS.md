@@ -6,7 +6,7 @@
 2. Require two-factor authentication for every member (Organization settings > Authentication security).
 3. Create the public repository `investing-wrapped-skill` and push this folder to it.
 4. Protect the `main` branch: require a pull request, one approving review from a code owner, and the `tests` check to pass. Block force pushes and deletion.
-5. Allow only tags that start with `v` to trigger releases, and restrict who can create them (Settings > Rules > Tag rulesets).
+5. Tag ruleset for `v*`: block moving and deleting tags. Turn on release immutability.
 6. Keep GitHub Actions on "Allow only actions created by GitHub", because the workflows use only `actions/*`.
 7. Turn on secret scanning and push protection, and Dependabot alerts for GitHub Actions.
 8. Add the organization's brand: avatar from `skills/investing-wrapped/assets/brand/fav.png`, description, and a link to www.inter-il.com.
@@ -15,8 +15,10 @@
 
 1. Update `CHANGELOG.md`.
 2. Run `python3 tests/test_wrapped.py`.
-3. Merge to `main`, then create a tag, for example `v1.0.0`. The `release` workflow runs the tests, builds `investing-wrapped.zip`, `investing-wrapped.skill` and `SHA256SUMS.txt`, and publishes them as a GitHub release with build provenance.
-4. Link the website article to `https://github.com/Israel-Interactive-Trading/investing-wrapped-skill/releases/latest`.
+3. Update `skills/investing-wrapped/VERSION`, and the tag in `docs/INSTALL-PROMPT.md` and `README.md`.
+4. Open a pull request. A code owner approves it and the tests pass, then merge to `main`.
+5. Actions > release > Run workflow, with the version number (for example `1.1.4`). The workflow builds from `main`, runs the tests, builds `investing-wrapped.zip`, `investing-wrapped.skill` and `SHA256SUMS.txt`, creates a draft release with them and publishes it, with build provenance. Publishing creates the tag `v<version>`.
+6. Update the client message in the website article to the new tag.
 
 The archive is reproducible: building the same commit twice gives the same SHA-256.
 
