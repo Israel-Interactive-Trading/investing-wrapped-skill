@@ -54,6 +54,10 @@ python3 "$SKILL_DIR/scripts/wrapped.py" plan --data wrapped_data
 
 `plan` prints a JSON object with a `status`. Do what it asks, save the files, and run `plan` again. Repeat until the status is `ready`. `plan` works out from today's date which periods cover 2026, so always follow its list rather than choosing periods yourself.
 
+**Keep the user informed.** Before the first `plan`, write one short line in Hebrew, for example: "מתחיל. זה לוקח בדרך כלל כמה דקות. אעדכן אותך בדרך." After each round write one short progress line, such as "משכתי את העסקאות של השנה" or "בודק מחירים עדכניים", and before Step 3 "בונה את הסיכום". Progress lines never contain account numbers, amounts or positions.
+
+**Work in as few rounds as possible.** Make the tool calls of one round together, in parallel where your platform allows. When the result has `also`, do those steps in the same round as the main `status`, then run `plan` once. Speed never comes at the cost of accuracy: save every value exactly as returned.
+
 | Status | What to do |
 |---|---|
 | `need_core` | For each item in `need`, call the tool in `call` and save the response to `file`. This includes one `trades_<PERIOD>.json` per trades period, for example `get_account_trades` with `period="LAST_QUARTER"` saved as `trades_LAST_QUARTER.json`. Save every listed file. A call that succeeded with no trades is saved as `{"trades": []}`. A call that failed is saved as `{"failed": true, "error": "<message>"}`, never as an empty list: the page must show "no data" for that period, not "no trades". For `bench_QQQ.json` and `bench_SPY.json`, run `search_contracts` for "QQQ" (NASDAQ, US) and "SPY" (ARCA, US), then `get_price_history` with `security_type="STK"`, `step="ONE_DAY"`, `outside_rth=false`, `period="TWO_YEARS"`. |
@@ -63,12 +67,15 @@ python3 "$SKILL_DIR/scripts/wrapped.py" plan --data wrapped_data
 | `need_weekly` | For each item, call `get_price_history` exactly as the `instructions` say and save the raw response to the file named in the item. |
 | `need_earnings` | Call `search_earnings_insights` with the given `contract_ids`, `type="recap"`, `lang="he"` and `size=60`. Save the response to `earnings_search.json`, keeping each insight's `id`. |
 | `need_earnings_detail` | For each item, call `get_earnings_insight` with its `id` and `lang="he"`, and save `{"key_metrics": "<text>"}` as the `instructions` describe. Copy the text, do not write your own. |
+| `need_refetch` | Some saved files do not agree with themselves (`files` says which and why), so their numbers were probably changed while saving. Call the same tools again with the same arguments, save each response exactly as returned, then save `{"done": true}` to `refetch_done.json` and run `plan` again. |
+| `data_error` | The data still does not agree after the refetch. Reply with the `message_he` text and stop. Do not build the page and do not compute the numbers yourself. |
 | `unavailable` | The connector no longer holds 2026 trades. Reply with the `message_he` text and stop. |
+| `also` (with any status) | A list of further steps that do not depend on the main one. Do each of them the way its own `status` row says, in the same round. |
 | `ready` | Go to Step 3. |
 
 If a tool returns an error, retry once. If it still fails, save `{"failed": true, "error": "<message>"}` for a trades period, or an empty file such as `{"insights": []}` or `{}` for anything else, and continue. The page shows a short, honest line for any scene that has no data.
 
-**Saving tool output.** Write the JSON with a short Python snippet or your file tool. Save values exactly as returned. If a response is very large, you may keep only the fields listed in `references/data-contract.md`, or split one period into `trades_<PERIOD>_part1.json`, `trades_<PERIOD>_part2.json`. When the platform already stored a large tool result as a file, copy that file instead of retyping it.
+**Saving tool output.** Write the JSON with a short Python snippet or your file tool. Save values exactly as returned: never rewrite, reformat, round or convert a number (for example, a price of 663.23 stays 663.23), and never type numbers in by hand. The script checks prices and amounts against each other and asks for a fresh copy when they do not match. To save time, keep only the fields the page uses, with their values unchanged: for each trade `trade_id`, `symbol`, `sec_type`, `side`, `size`, `price`, `formatted_price`, `order_type`, `trade_time`, `exchange`, `commission`, `net_amount`, `realized_pnl`, `order_id`, `currency` (and `company_name` if present); for each position everything except `daily_pnl` and `average_price`; for each earnings insight `id`, `ticker`, `title`, `reporting_date`, `created_at`. Everything else in `references/data-contract.md` is kept whole. Never drop a field from this list, and if unsure, keep the whole response. If a response is very large, you may also split one period into `trades_<PERIOD>_part1.json`, `trades_<PERIOD>_part2.json`. When the platform already stored a large tool result as a file, copy that file instead of retyping it.
 
 ## Step 3: render
 

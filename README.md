@@ -9,123 +9,52 @@
 - **עמוד אחד, בלי חיבור לרשת.** התוצאה היא קובץ HTML אחד שנפתח בכל דפדפן, במחשב ובטלפון.
 - **תמיד שנת 2026 המלאה,** גם כשמריצים אותו בינואר–מרץ 2027.
 
-## איך משתמשים (שלושה צעדים, פעם אחת)
+## איך משתמשים (שני צעדים, בלי התקנה)
 
-### הדרך הקלה: מדריך ההתקנה
-
-פותחים צ׳אט חדש ב־Claude או ב־ChatGPT ומדביקים את הטקסט שלמטה. הצ׳אט בודק לבד מה כבר מוכן (הרצת קוד, חיבור ל־Interactive Brokers, האם ה־Skill מותקן ומעודכן), עוצר רק כשצריך פעולה מכם, ובסוף מריץ בדיקה: "בדוק התקנה Investing Wrapped".
-
-<div dir="ltr">
-
-```text
-You are the installation guide for the "Investing Wrapped 2026" skill by Interactive Israel (אינטראקטיב ישראל). Reply in Hebrew.
-First work out which platform you are running in: Claude or ChatGPT. Follow the matching instructions below.
-Check before you ask: never ask me to do something that is already done. Skip every step that already passes and say so in one short line. Only stop and wait for me when a step needs my action.
-Never show my account number, not even part of it. Never ask for my Interactive Brokers username, password or 2FA code. Never place orders or change anything in my account.
-
-Links to the latest version:
-SKILL_FILE = https://github.com/Israel-Interactive-Trading/investing-wrapped-skill/releases/latest/download/investing-wrapped.skill
-ZIP_FILE = https://github.com/Israel-Interactive-Trading/investing-wrapped-skill/releases/latest/download/investing-wrapped.zip
-If I attached investing-wrapped.skill or investing-wrapped.zip to my message, use that file instead of downloading, and treat it as the latest version.
-OUT = /mnt/user-data/outputs in Claude, /mnt/data in ChatGPT.
-
-Step 0 – Status check (do all of this first, without asking me anything)
-A. Code execution: run `echo ok`.
-B. Interactive Brokers connection: call get_account_summary (its name may have a prefix; load it with tool search if needed). Show only the base currency.
-C. Skill installed (only if A works): run
-     find / -name SKILL.md -not -path '/proc/*' -not -path '/mnt/user-data/*' -not -path '/mnt/data/*' -not -path '/tmp/iw-latest/*' -exec grep -l '^name: investing-wrapped$' {} + 2>/dev/null | head -1
-   A path is printed → installed. Call its folder INSTALLED.
-   Installed version: run  cat "INSTALLED/VERSION" 2>/dev/null || echo "older than 1.1.0"
-D. Skill up to date (only if C found it): run
-     rm -rf /tmp/iw-latest && mkdir -p /tmp/iw-latest && cd /tmp/iw-latest
-   If I attached the file, copy it here as latest.skill. Otherwise run:
-     curl -fsSL -o latest.skill SKILL_FILE
-   Then run:
-     unzip -oq latest.skill && cat investing-wrapped/VERSION && diff -rq investing-wrapped "INSTALLED" >/dev/null && echo SAME
-   SAME → up to date. Differences → an update is available.
-   Download blocked or failed → ⚠️ "לא ניתן לבדוק עדכונים" (not a blocker), and remember that GitHub is blocked here.
-Show the result as one table with ✅ / ⚠️ / ❌ for: הרצת קוד, חיבור ל־Interactive Brokers (base currency only), ה־Skill מותקן (with its version), ה־Skill מעודכן (installed vs latest version).
-If every line is ✅ (or only ⚠️ on updates): tell me everything is ready, and that I can write in a new chat: "תכין לי את Investing Wrapped 2026". Stop here.
-Otherwise do only the steps below that match a line that is not ✅, in order.
-
-Step 1 – Code execution (only if A failed)
-Claude: tell me to open Settings > Capabilities and turn on "Code execution and file creation" (called "Create and edit files" in the newer settings). Explain that the skill does not work without it. When I write "בוצע", run A again, then C and D.
-ChatGPT: tell me to open a new chat with the Interactive Brokers app enabled and paste this guide again.
-
-Step 2 – Connect Interactive Brokers (only if B failed)
-Claude: call search_mcp_registry with ["interactive brokers", "ibkr", "brokerage"], then call suggest_connectors with the Interactive Brokers result only. Tell me: "לחצו Connect על הכרטיס והתחברו לחשבון. חזרו לכאן כשתסיימו." If there is no such result, tell me to open the connectors settings, search for "Interactive Brokers", click Connect and sign in.
-ChatGPT: tell me to open the apps (connectors) directory, search for "Interactive Brokers", connect and sign in.
-When I return, call get_account_summary again to confirm.
-
-Step 3 – Get and verify the skill file (only if not installed or not up to date)
-If I attached the file, copy it to OUT/investing-wrapped.skill.
-Otherwise, if Step 0 already found that GitHub is blocked, do not try again: go to MANUAL INSTALL and explain in one line that this chat cannot reach GitHub.
-Otherwise run:
-  mkdir -p OUT && curl -fL -o OUT/investing-wrapped.skill SKILL_FILE
-Then check:
-  unzip -l OUT/investing-wrapped.skill
-  unzip -p OUT/investing-wrapped.skill investing-wrapped/SKILL.md | head -5
-- the listing contains investing-wrapped/SKILL.md at the top level
-- SKILL.md starts with frontmatter that has "name: investing-wrapped"
-If the download or the check fails, go to MANUAL INSTALL.
-
-Step 4 – Install
-Claude: present OUT/investing-wrapped.skill as a file. Tell me: "בכרטיס הקובץ לחצו על כפתור השמירה כדי להוסיף את ה־Skill לחשבון." If this is an update, tell me the new version replaces the old one. Tell me you cannot see whether I pressed it, so I should write "בוצע" after saving. If I say there is no save button, go to MANUAL INSTALL.
-ChatGPT: a skill cannot be saved from inside the chat. Copy OUT/investing-wrapped.skill to OUT/investing-wrapped.zip (it is the same archive) and give me the zip as a download. Tell me: in a web browser at chatgpt.com, open Plugins > Skills > Add > Upload from your computer, and choose investing-wrapped.zip. In the desktop app, Add opens Skill Creator instead, so use the browser. If an older version is installed, delete it first so there is only one copy. Then write "בוצע".
-
-MANUAL INSTALL
-Give me this link to download the file myself: ZIP_FILE
-Warn me not to use GitHub's green "Code > Download ZIP" button.
-Claude: open Plugins in the sidebar > Add > Upload plugin, and choose investing-wrapped.zip. In the older layout: Customize > Skills > + > Create skill > Upload a skill. Make sure the skill is turned on.
-ChatGPT: as in Step 4, in a web browser at chatgpt.com.
-
-Step 5 – Final check (only if Step 3 or 4 ran)
-Tell me to open a NEW chat and write: "בדוק התקנה Investing Wrapped". In ChatGPT, the Interactive Brokers app must be enabled in that chat.
-Explain that the skill will run its own check there and confirm the installation.
-
-Rules: say the skill is installed only after Step 0 showed it installed and up to date, or after Step 5 passes.
-```
-
-</div>
-
-> לא להשתמש בכפתור הירוק **Code ← Download ZIP** של GitHub. הוא מוריד את כל הפרויקט ולא את ה־Skill.
-
-### התקנה ידנית
-
-**1. מחברים את Interactive Brokers לצ׳אט** (אם עוד לא חיברתם):
+**1. מחברים את Interactive Brokers לצ׳אט** (פעם אחת. אפשר גם מהאפליקציה בטלפון):
 
 | פלטפורמה | איפה |
 |---|---|
-| Claude | Customize ← Connectors ← מחפשים "Interactive Brokers" ← Connect |
-| ChatGPT | ספריית ה־Apps (Connectors) ← מחפשים "Interactive Brokers" ← Connect |
+| Claude | תפריט ← Connectors ← Browse connectors ← מחפשים "Interactive Brokers" ← Connect |
+| ChatGPT | Plugins ← מחפשים "Interactive Brokers" ← Install plugin ← Connect |
 
-ההתחברות נעשית במסך הכניסה של Interactive Brokers עצמה.
+ההתחברות נעשית במסך הכניסה של Interactive Brokers עצמה. עוד לא חיברתם? ההודעה בצעד 2 בודקת את החיבור ומציגה כרטיס חיבור אם צריך.
 
-**2. מורידים ומתקינים את ה־Skill.** מורידים את `investing-wrapped.zip` מ[הגרסה האחרונה](../../releases/latest), ומעלים אותו כמו שהוא, בלי לפתוח:
+**2. פותחים צ׳אט חדש ב־Claude או ב־ChatGPT, מדביקים את ההודעה הבאה ושולחים:**
+
+```text
+תכין לי את Investing Wrapped 2026 של אינטראקטיב ישראל. ענה בעברית פשוטה.
+1. אם Interactive Brokers לא מחובר בצ'אט הזה, הצג לי כרטיס חיבור והסבר בשורה אחת מה ללחוץ. חכה שאכתוב "בוצע".
+2. הרץ: git clone --depth 1 --branch v1.1.4 https://github.com/Israel-Interactive-Trading/investing-wrapped-skill /tmp/iw
+3. קרא את /tmp/iw/skills/investing-wrapped/SKILL.md ופעל לפיו בדיוק, כאילו זה סקייל מותקן, עד שאקבל את קובץ ה-HTML.
+אל תציג מספר חשבון, אל תבקש סיסמה ואל תבצע פעולות בחשבון.
+```
+
+הצ׳אט מוריד את ה־Skill מגרסה קבועה במאגר הזה, פועל לפי ההוראות שבו ומעדכן בשורה קצרה אחרי כל שלב. בתוך כמה דקות מקבלים את העמוד האישי. ב־Claude ההגדרה Code execution and file creation צריכה להיות פעילה (Settings ← Capabilities).
+
+### התקנה כ־Skill (למי שמעדיף)
+
+מורידים את `investing-wrapped.zip` מ[הגרסה האחרונה](../../releases/latest) ומעלים אותו כמו שהוא, בלי לפתוח:
 
 | פלטפורמה | איפה |
 |---|---|
 | Claude | Plugins (בסרגל הצד) ← Add ← Upload plugin. בממשק הישן: Customize ← Skills ← + ← Create skill ← Upload a skill. צריך שההגדרה Code execution and file creation תהיה פעילה. |
 | ChatGPT | **בדפדפן בלבד, ב־chatgpt.com** (לא באפליקציה למחשב): Plugins ← לשונית Skills ← Add ← Upload from your computer. באפליקציה הכפתור Add פותח את Skill Creator ולא מאפשר להעלות קובץ. |
 
-**3. כותבים בצ׳אט:**
+אחר כך כותבים בצ׳אט: `תכין לי את Investing Wrapped 2026`
 
-```
-תכין לי את Investing Wrapped 2026
-```
-
-זה הכול. אחרי דקה או שתיים מקבלים את העמוד האישי.
+> לא להשתמש בכפתור הירוק **Code ← Download ZIP** של GitHub. הוא מוריד את כל הפרויקט ולא את ה־Skill.
 
 ## מתי להריץ
 
 | מתי | מה מקבלים |
 |---|---|
 | דצמבר 2026 | השנה עד היום |
-| 1 בינואר עד 31 במרץ 2027 | כל העסקאות של 2026. גרפי התשואה מתחילים שנה אחורה מיום ההרצה, והעמוד מציין מאיזה תאריך. |
+| 1 בינואר עד 31 במרץ 2027 | כל העסקאות של 2026. גרפי התשואה מתחילים שנה אחורה מיום ההרצה. העמוד מציין מאיזה תאריך. |
 | מאפריל 2027 | בכל רבעון נעלם עוד רבעון של 2026. חודשים חסרים מסומנים "אין נתונים". |
 | 2028 והלאה | הנתונים של 2026 כבר לא זמינים בחיבור |
 
-הסיבה: החיבור של Interactive Brokers מחזיר עסקאות לארבעה רבעונים אחורה, וסדרת תשואה לשנה אחורה.
+הסיבה: החיבור של Interactive Brokers מחזיר עסקאות לארבעה רבעונים אחורה ואת סדרת התשואה לשנה אחורה.
 
 ## פרטיות ואבטחה
 
@@ -133,7 +62,8 @@ Rules: say the skill is installed only after Step 0 showed it installed and up t
 - הוא לעולם לא יוצר או משנה פקודות, התראות, רשימות מעקב או סורקים.
 - העמוד לא שולח שום מידע לשום מקום, לא שומר דבר בדפדפן ולא מציג את מספר החשבון.
 - כל הקוד פתוח לבדיקה בתיקייה `skills/investing-wrapped`. פרטים ב־[SECURITY.md](SECURITY.md).
-- ודאו שהורדתם את הקובץ מהמאגר הרשמי של אינטראקטיב ישראל. טביעת האצבע (SHA-256) של כל גרסה מופיעה בדף הגרסה.
+- את ההודעה מעתיקים רק מהאתר של אינטראקטיב ישראל או מהמאגר הזה. היא מורידה גרסה קבועה שלא ניתן לשנות אחרי הפרסום.
+- מי שמתקין כ־Skill: ודאו שהורדתם את הקובץ מהמאגר הרשמי של אינטראקטיב ישראל. טביעת האצבע (SHA-256) של כל גרסה מופיעה בדף הגרסה.
 
 ## תמיכה
 
@@ -152,7 +82,7 @@ Rules: say the skill is installed only after Step 0 showed it installed and up t
 ### Install
 
 1. Connect the Interactive Brokers connector in your AI app.
-2. Paste the install guide from `docs/INSTALL-PROMPT.md` into a new chat, or download `investing-wrapped.zip` from the [latest release](../../releases/latest) and upload it as a skill (Claude: Plugins > Add > Upload plugin, or Customize > Skills > + > Create skill > Upload a skill in the older layout; ChatGPT, in the browser at chatgpt.com, not the desktop app: Plugins > Skills > Add > Upload from your computer).
+2. Paste the client message from `docs/INSTALL-PROMPT.md` into a new chat. The chat clones this repository at a fixed release tag and follows `skills/investing-wrapped/SKILL.md`. Nothing is installed. Or download `investing-wrapped.zip` from the [latest release](../../releases/latest) and upload it as a skill (Claude: Plugins > Add > Upload plugin, or Customize > Skills > + > Create skill > Upload a skill in the older layout; ChatGPT, in the browser at chatgpt.com, not the desktop app: Plugins > Skills > Add > Upload from your computer).
 3. Ask: "Build my Investing Wrapped 2026".
 
 Claude Code and other agents that read Agent Skills can use the folder `skills/investing-wrapped` directly.

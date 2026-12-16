@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.4
+
+- Data checks before the page is built: a current price is used only if it is close to the symbol's own recent closes (a lost decimal point, such as 663.23 saved as 66323, is caught and the daily close is used instead).
+- Trades and positions are checked against themselves (price, size and amount; quantity, price and value). Futures prices written as fractions, such as "597 3/4" for wheat, are read correctly. If a saved file does not agree, the chat fetches it again, and if it still does not agree the page is not built, so the client never sees wrong numbers.
+- The skill tells the chat to save every tool response exactly as returned, without rewriting numbers.
+- Faster runs without touching the data: the chat posts short progress lines, makes the calls of one round together, and the earnings steps now run alongside the main steps (4 rounds instead of 6). The chat keeps only the fields the page uses, with their values unchanged.
+- With correct data the page is unchanged.
+- No installation needed: clients paste one message into a new chat, and the chat runs this version straight from the repository (`docs/INSTALL-PROMPT.md`). The release workflow now runs by hand only, builds from `main` and publishes a draft release once its files are uploaded.
+
 ## 1.1.3
 
 - Data source: adds that the report does not replace the official account statements, and that the binding and accurate information is always in the Statements in the account management portal.

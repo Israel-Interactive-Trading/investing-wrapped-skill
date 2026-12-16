@@ -16,6 +16,10 @@ Data flows from Interactive Brokers to the client's own AI account through the c
 
 The automated tests (`tests/test_wrapped.py`) check on every change that the rendered page has no external `src` or `href`, no `fetch` or `XMLHttpRequest`, and no browser storage.
 
+## The client message
+
+Clients start the skill by pasting a short message (`docs/INSTALL-PROMPT.md`) into their chat. The message clones this repository at a fixed release tag and tells the assistant to follow `SKILL.md`. Tags `v*` can't be moved or deleted and releases are immutable, so a published version can't be changed. Changes to `main` need a pull request approved by a code owner, with the tests passing. Clients should copy the message only from www.inter-il.com or from this repository.
+
 ## Verify a download
 
 Every release lists the SHA-256 of `investing-wrapped.zip`. On macOS or Linux:

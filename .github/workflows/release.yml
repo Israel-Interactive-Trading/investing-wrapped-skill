@@ -1,17 +1,15 @@
 name: release
-# Runs when a version tag (v...) is created, also when a release is published on the website (that creates the tag).
-# Builds the skill from the tag and attaches it to the release.
-# If the release already exists (opened on the website), its files are replaced, so it never fails on "already exists".
-# It can also be started by hand (Actions > release > Run workflow) to rebuild the files of an existing tag.
+# Started by hand only: Actions > release > Run workflow, with the version number (for example 1.1.4).
+# Always builds from main, so only reviewed code can be released.
+# Creates the release as a draft, uploads investing-wrapped.zip, investing-wrapped.skill and SHA256SUMS.txt,
+# then publishes it, which creates the tag v<version>. A published release and its tag can't be changed afterwards.
 on:
-  push:
-    tags: ['v*']
   workflow_dispatch:
     inputs:
-      tag:
-        description: 'Tag to build, for example v1.1.2'
+      version:
+        description: 'Version number, for example 1.1.4'
         required: true
-concurrency: { group: 'release-${{ inputs.tag || github.ref_name }}' }
+concurrency: { group: release }
 permissions:
   contents: write
   id-token: write
@@ -20,27 +18,27 @@ jobs:
   release:
     runs-on: ubuntu-latest
     env:
-      TAG: ${{ inputs.tag || github.ref_name }}
+      VERSION: ${{ inputs.version }}
     steps:
       - uses: actions/checkout@v6
-        with: { ref: '${{ inputs.tag || github.ref }}' }
+        with: { ref: main }
+      - name: Check the version
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "The version must look like 1.1.4"; exit 1; }
+          [ "$(tr -d '[:space:]' < skills/investing-wrapped/VERSION)" = "$VERSION" ] || { echo "skills/investing-wrapped/VERSION on main is not $VERSION"; exit 1; }
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then echo "v$VERSION already exists"; exit 1; fi
       - uses: actions/setup-python@v6
         with: { python-version: '3.12' }
       - run: python tests/test_wrapped.py
       - run: python tools/package.py
       - name: Build provenance
-        # GitHub offers build provenance for private repositories only on paid plans, so this step runs once the repository is public.
-        if: ${{ !github.event.repository.private }}
         uses: actions/attest-build-provenance@v2
         with: { subject-path: 'dist/investing-wrapped.zip' }
-      - name: Publish release
+      - name: Draft, upload, publish
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
-          FILES="dist/investing-wrapped.zip dist/investing-wrapped.skill dist/SHA256SUMS.txt"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" $FILES --clobber
-          else
-            gh release create "$TAG" $FILES \
-              --title "Investing Wrapped $TAG" \
-              --notes "SHA-256: $(cut -d' ' -f1 dist/SHA256SUMS.txt | head -1)"
-          fi
+          gh release create "v$VERSION" dist/investing-wrapped.zip dist/investing-wrapped.skill dist/SHA256SUMS.txt \
+            --draft --target "$(git rev-parse HEAD)" \
+            --title "Investing Wrapped v$VERSION" \
+            --notes "SHA-256: $(cut -d' ' -f1 dist/SHA256SUMS.txt | head -1)"
+          gh release edit "v$VERSION" --draft=false

@@ -163,3 +163,5 @@ def fulfil(fake, plan, folder):
         for it in plan['items']: save(it['file'], dict(key_metrics=fake.call('get_earnings_insight', id=it['id'])['key_metrics']))
     else:
         raise ValueError(st)
+    for extra in plan.get('also', []):
+        fulfil(fake, extra, folder)
