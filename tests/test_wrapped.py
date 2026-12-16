@@ -126,6 +126,51 @@ def main():
     check(pr('FOUR_QUARTERS_AGO', date(2027, 3, 31)) == (date(2026, 1, 1), date(2026, 3, 31)), 'FOUR_QUARTERS_AGO in March 2027 is Q1 2026')
     check(wrapped.trade_periods(2026, date(2026, 12, 15)) == ['YEAR_TO_DATE'], 'during 2026 only YEAR_TO_DATE is needed')
 
+    # 6. numbers changed on the way are caught (for example a lost decimal point: 663.23 saved as 66323)
+    import glob, shutil
+    d = date(2026, 12, 20); f, p = build(d); fake = FakeIBKR(d)
+    D = wrapped.Data(f, 2026, d); M = wrapped.compute(D); sc = wrapped.scenarios(D, M)
+    if sc:
+        top = max(sc, key=lambda x: x['gap'])
+        g = tempfile.mkdtemp(prefix='wrapped_bad_'); shutil.copytree(f, g, dirs_exist_ok=True)
+        for q in glob.glob(os.path.join(g, 'price_*.json')): os.remove(q)
+        snap = json.load(open(os.path.join(g, 'snapshot.json'))); cid = str(D.contracts[top['sym']])
+        def bump(x):
+            if isinstance(x, dict):
+                for k, v in x.items():
+                    if cid in str(k) and isinstance(v, dict) and isinstance(v.get('last'), dict): v['last']['price'] = float(v['last']['price']) * 100
+                    else: bump(v)
+            elif isinstance(x, list):
+                for i in x: bump(i)
+        bump(snap); json.dump(snap, open(os.path.join(g, 'snapshot.json'), 'w'))
+        st = run('plan', g, d)
+        check(st['status'] == 'need_price_fallback' and any(i['symbol'] == top['sym'] for i in st['items']), 'price 100x too high: plan asks for the daily close instead')
+        for _ in range(6):
+            if st['status'] == 'ready': break
+            fulfil(fake, st, g); st = run('plan', g, d)
+        D2 = wrapped.Data(g, 2026, d); sc2 = wrapped.scenarios(D2, wrapped.compute(D2))
+        x2 = next((x for x in sc2 if x['sym'] == top['sym']), None)
+        check(st['status'] == 'ready' and (x2 is None or abs(x2['last'] / top['last'] - 1) < 0.5), 'price 100x too high: the page uses a sane price or leaves the symbol out')
+    g = tempfile.mkdtemp(prefix='wrapped_bad_'); shutil.copytree(f, g, dirs_exist_ok=True)
+    tf = sorted(glob.glob(os.path.join(g, 'trades*.json')))[0]; t = json.load(open(tf))
+    rs = t['trades'] if isinstance(t, dict) else t
+    r = next(x for x in rs if x.get('sec_type') == 'STK' and float(x.get('price') or 0) > 0 and float(x.get('net_amount') or 0))
+    r['price'] = float(r['price']) * 100; json.dump(t, open(tf, 'w'))
+    st = run('plan', g, d)
+    check(st['status'] == 'need_refetch' and os.path.basename(tf) in st['files'], 'trade price changed: plan asks to fetch the file again')
+    json.dump({'done': True}, open(os.path.join(g, 'refetch_done.json'), 'w'))
+    st = run('plan', g, d)
+    check(st['status'] == 'data_error' and st['message_he'], 'still wrong after the refetch: plan stops instead of building a wrong page')
+
+    # 7. futures prices written as fractions (wheat "597 3/4" is 597.75) are read correctly, not flagged
+    g = tempfile.mkdtemp(prefix='wrapped_fut_'); shutil.copytree(f, g, dirs_exist_ok=True)
+    tf = sorted(glob.glob(os.path.join(g, 'trades*.json')))[0]; t = json.load(open(tf))
+    rs = t['trades'] if isinstance(t, dict) else t
+    base = dict(rs[0]); base.update(symbol='ZW', sec_type='FUT', size=1, price=597.75, formatted_price='597 3/4', net_amount=29887.5, realized_pnl=0, trade_id='FUT1', order_id='FUT1')
+    rs.append(base); json.dump(t, open(tf, 'w'))
+    check(wrapped.fp_value('597 3/4') == 597.75 and wrapped.fp_value('1,234.50') == 1234.5 and wrapped.fp_value("112'16") is None, 'formatted prices: fractions and thousands separators are read, unknown notations are skipped')
+    check(run('plan', g, d)['status'] != 'need_refetch', 'a wheat future priced "597 3/4" does not stop the page')
+
     print(f'\n{len(fails)} failure(s)')
     sys.exit(1 if fails else 0)
 
