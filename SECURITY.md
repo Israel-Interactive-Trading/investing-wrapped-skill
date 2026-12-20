@@ -38,4 +38,4 @@ The value must match the one in the release notes and in `SHA256SUMS.txt`. Downl
 
 ## Report a problem
 
-Email wecare@inter-il.com with the subject "Investing Wrapped security". Please do not open a public issue for security problems, and never send account data, screenshots of the page or account numbers.
+Email wecare@inter-il.com with the subject "Investing Wrapped security". You can also report it privately on GitHub: open the repository's Security tab and choose "Report a vulnerability". Please do not open a public issue for security problems, and never send account data, screenshots of the page or account numbers.
