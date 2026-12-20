@@ -26,11 +26,13 @@
 תכין לי את Investing Wrapped 2026 של אינטראקטיב ישראל. ענה בעברית פשוטה.
 1. אם Interactive Brokers לא מחובר בצ'אט הזה, הצג לי כרטיס חיבור והסבר בשורה אחת מה ללחוץ. חכה שאכתוב "בוצע".
 2. הרץ: git clone --depth 1 --branch v1.1.4 https://github.com/Israel-Interactive-Trading/investing-wrapped-skill /tmp/iw
-3. קרא את /tmp/iw/skills/investing-wrapped/SKILL.md ופעל לפיו בדיוק, כאילו זה סקייל מותקן, עד שאקבל את קובץ ה-HTML.
+התיקייה היא /tmp/iw/skills/investing-wrapped.
+3. אם ההורדה נכשלה: בקש ממני להוריד את הקובץ https://github.com/Israel-Interactive-Trading/investing-wrapped-skill/releases/download/v1.1.4/investing-wrapped.zip ולצרף אותו לצ'אט בלי לפתוח. כשאצרף, בדוק שה-SHA-256 שלו הוא e3f7e80ced14d53c216a2010c3d76b3839db140455f54ce1632bea8e5d720c65 ואם לא, עצור. פתח אותו ל-/tmp/iw. התיקייה היא /tmp/iw/investing-wrapped.
+4. קרא את SKILL.md שבתיקייה ופעל לפיו בדיוק, כאילו זה סקייל מותקן, עד שאקבל את קובץ ה-HTML.
 אל תציג מספר חשבון, אל תבקש סיסמה ואל תבצע פעולות בחשבון.
 ```
 
-הצ׳אט מוריד את ה־Skill מגרסה קבועה במאגר הזה, פועל לפי ההוראות שבו ומעדכן בשורה קצרה אחרי כל שלב. בתוך כמה דקות מקבלים את העמוד האישי. ב־Claude ההגדרה Code execution and file creation צריכה להיות פעילה (Settings ← Capabilities).
+אם לצ׳אט אין גישה לאינטרנט, הוא יבקש להוריד את קובץ ה־ZIP של הגרסה ולצרף אותו בלי לפתוח. הוא בודק שהקובץ זהה לקובץ הרשמי לפני שהוא משתמש בו. הצ׳אט מוריד את ה־Skill מגרסה קבועה במאגר הזה, פועל לפי ההוראות שבו ומעדכן בשורה קצרה אחרי כל שלב. בתוך כמה דקות מקבלים את העמוד האישי. ב־Claude ההגדרה Code execution and file creation צריכה להיות פעילה (Settings ← Capabilities).
 
 ### התקנה כ־Skill (למי שמעדיף)
 
