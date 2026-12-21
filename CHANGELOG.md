@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Step 0 in `SKILL.md`: when the client's message points to this repository, the assistant works from a clone of the release tag the client named. An assistant that reads files from `main` clones the tag and follows it instead. Skipped when the skill is installed in the app.
+
 ## 1.1.4
 
 - Data checks before the page is built: a current price is used only if it is close to the symbol's own recent closes (a lost decimal point, such as 663.23 saved as 66323, is caught and the daily close is used instead).
