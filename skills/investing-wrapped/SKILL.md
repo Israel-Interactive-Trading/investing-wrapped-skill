@@ -22,6 +22,20 @@ This skill works the same way in Claude and ChatGPT. Platform differences are li
 - Do not give investment advice in the page or in the chat.
 - Ask the user nothing unless a step is blocked. The user should only have to ask for the summary.
 
+## Step 0: run the released version
+
+Only when the user's message points to this GitHub repository (https://github.com/Israel-Interactive-Trading/investing-wrapped-skill): work from a local clone of the release tag. Use the version the user named, for example `v1.1.4`, or the latest release (https://github.com/Israel-Interactive-Trading/investing-wrapped-skill/releases/latest) if they named none.
+
+If this `SKILL.md` is not inside a folder made by `git clone --branch v<version>` of that repository (check with `git -C <folder> describe --tags --exact-match`, which must print `v<version>`), run:
+
+```bash
+git clone --depth 1 --branch v<version> https://github.com/Israel-Interactive-Trading/investing-wrapped-skill /tmp/iw
+```
+
+Then follow `/tmp/iw/skills/investing-wrapped/SKILL.md` instead of this file. If the clone fails, stop and tell the user in Hebrew that the release cannot be downloaded in this chat.
+
+Skip this step when the skill was installed in the app rather than read from GitHub.
+
 ## Installation check ("בדוק התקנה")
 
 When the user asks to check, test or verify the installation (for example "בדוק התקנה Investing Wrapped"), run only these checks. Do not build the page. Do not ask anything first.
